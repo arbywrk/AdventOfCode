@@ -14,6 +14,11 @@
         packages = with pkgs; [
           zig
           zls
+          rustc
+          cargo
+          rust-analyzer
+          rustfmt
+          clippy
         ];
       };
     };
