@@ -1,81 +1,47 @@
-static INSTRUCTIONS: std::sync::LazyLock<Vec<char>> =
-    std::sync::LazyLock::new(|| vec!['r', 'o', 'y', 'g', 'b', 'v']);
-static MAP: std::sync::LazyLock<std::collections::HashMap<char, i64>> =
-    std::sync::LazyLock::new(|| {
-        std::collections::HashMap::from([
-            ('r', 0),
-            ('o', 1),
-            ('y', 2),
-            ('g', 3),
-            ('b', 4),
-            ('v', 5),
-        ])
-    });
+const COLORS: &[char; 6] = &['r', 'o', 'y', 'g', 'b', 'v'];
 
-fn get_distance(from: char, to: char) -> i64 {
-    let diff = MAP.get(&to).unwrap() - MAP.get(&from).unwrap();
-    if diff <= 0 {
-        i64::try_from(MAP.len()).unwrap() + diff
-    } else {
-        diff
-    }
+fn get_distance(from: usize, to: usize) -> usize {
+    (to + COLORS.len() - from - 1) % COLORS.len() + 1
 }
 
-fn solve_part_1(content: Vec<char>) {
-    let mut total_distance: i64 = 0;
-    let mut current_inst = 'r';
-    for inst in content {
-        total_distance += get_distance(current_inst, inst);
-        current_inst = inst;
+fn solve_part_1(program: &[usize]) -> usize {
+    let mut distance: usize = 0;
+    let mut last_waypoint = 0;
+    for &next_waypoint in program {
+        distance += get_distance(last_waypoint, next_waypoint);
+        last_waypoint = next_waypoint;
     }
-
-    println!("Solution part 1: {total_distance}");
+    distance
 }
 
-fn solve_part_2(content: Vec<char>) {
-    let mut content = content.clone();
-    let mut current_inst = 'r';
-    let mut total_jum: i64 = 0;
-    while !content.is_empty() {
-        // determine which char would have the highest jump
-        let (highest_jump_code, _) = INSTRUCTIONS
-            .iter()
-            .enumerate()
-            .reduce(|(a_code, a_inst), (b_code, b_inst)| {
-                if get_distance(current_inst, *a_inst) > get_distance(current_inst, *b_inst) {
-                    (a_code, a_inst)
-                } else {
-                    (b_code, b_inst)
-                }
-            })
+fn solve_part_2(program: &[usize]) -> usize {
+    let mut waypoint_freq = [0usize; COLORS.len()];
+    for &waypoint in program {
+        waypoint_freq[waypoint] += 1;
+    }
+
+    let mut distance: usize = 0;
+    let mut last_waypoint: usize = 0;
+    for _ in 0..program.len() {
+        let next_waypoint = (0..COLORS.len())
+            .map(|offset| (last_waypoint + COLORS.len() - offset) % COLORS.len())
+            .find(|&waypoint| waypoint_freq[waypoint] > 0)
             .unwrap();
 
-        // iterate downwards from that one trying to find the higherst jump
-        for candidat_inst in INSTRUCTIONS[0..=highest_jump_code]
-            .iter()
-            .rev()
-            .chain(INSTRUCTIONS[highest_jump_code + 1..].iter().rev())
-        {
-            match content.iter().position(|e| e == candidat_inst) {
-                Some(idx) => {
-                    total_jum += get_distance(current_inst, *candidat_inst);
-                    current_inst = *candidat_inst;
-                    content.swap_remove(idx);
-                    break;
-                }
-                None => {
-                    continue;
-                }
-            }
-        }
+        distance += get_distance(last_waypoint, next_waypoint);
+        waypoint_freq[next_waypoint] -= 1;
+        last_waypoint = next_waypoint;
     }
-
-    println!("Solution part 2: {total_jum}");
+    distance
 }
 
 fn main() {
-    let content = std::fs::read_to_string("../input.txt").unwrap();
-    let content: Vec<char> = content.trim().chars().collect();
-    solve_part_1(content.clone());
-    solve_part_2(content);
+    let program = std::fs::read_to_string("../input.txt").unwrap();
+    let program: Vec<usize> = program
+        .trim()
+        .chars()
+        .map(|color| COLORS.iter().position(|&c| c == color).unwrap())
+        .collect();
+    println!("Solution part 1: {}", solve_part_1(&program));
+    println!("Solution part 2: {}", solve_part_2(&program));
 }
